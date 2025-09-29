@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة التكبيس ثلاثية الأبعاد</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #scoreDisplay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px 25px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            padding: 15px 25px;
+            border-radius: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.7);
+        }
+
+        #userProfile {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        #profilePic {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+        }
+
+        #username {
+            font-weight: bold;
+            color: #333;
+        }
+
+        #leaderboardModal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            backdrop-filter: blur(20px);
+            display: none;
+            overflow-y: auto;
+        }
+
+        #leaderboardHeader {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #eee;
+        }
+
+        #closeLeaderboard {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .leaderboard-item.current-user {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .rank {
+            font-weight: bold;
+            font-size: 18px;
+            min-width: 30px;
+        }
+
+        .user-info {
+            flex: 1;
+            margin: 0 15px;
+        }
+
+        .user-score {
+            font-weight: bold;
+            font-size: 16px;
+            min-width: 60px;
+            text-align: left;
+        }
+
+        #errorMessage {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            display: none;
+            backdrop-filter: blur(20px);
+        }
+
+        #loadingSpinner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            z-index: 1000;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            #scoreDisplay {
+                font-size: 20px;
+                padding: 12px 20px;
+            }
+            
+            .control-btn {
+                padding: 12px 20px;
+                font-size: 14px;
+            }
+            
+            #userProfile {
+                padding: 8px 12px;
+            }
+            
+            #profilePic {
+                width: 35px;
+                height: 35px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="scoreDisplay">النقاط: <span id="scoreValue">0</span></div>
+        
+        <div id="userProfile">
+            <div id="profilePic"></div>
+            <div id="username">زائر</div>
+        </div>
+
+        <div id="controls">
+            <button class="control-btn" id="leaderboardBtn">جدول الترتيب</button>
+            <button class="control-btn" id="resetBtn">إعادة التعيين</button>
+            <button class="control-btn" id="shareBtn">مشاركة</button>
+        </div>
+
+        <div id="leaderboardModal">
+            <div id="leaderboardHeader">
+                <h2>جدول الترتيب</h2>
+                <button id="closeLeaderboard">إغلاق</button>
+            </div>
+            <div id="leaderboardList"></div>
+        </div>
+
+        <div id="errorMessage"></div>
+        <div id="loadingSpinner"></div>
+    </div>
+
+    <script>
+        // تكوين API - يمكن تعديل هذه القيم حسب الحاجة
+        const API_CONFIG = {
+            BASE_URL: 'https://example.com/api',
+            SCORE_ENDPOINT: '/score',
+            LEADERBOARD_ENDPOINT: '/leaderboard',
+            AUTH_TOKEN: 'Bearer YOUR_TOKEN_HERE' // استبدل YOUR_TOKEN_HERE بالتوكن الفعلي
+        };
+
+        class ClickerGame {
+            constructor() {
+                this.score = 0;
+                this.lastClickTime = 0;
+                this.clickDebounceTime = 20; // 50 نقرة في الثانية كحد أقصى
+                this.autoSaveInterval = 10000; // حفظ تلقائي كل 10 ثواني
+                this.userId = null;
+                this.username = 'زائر';
+                this.profilePic = null;
+                this.isTelegram = false;
+                
+                this.init();
+            }
+
+            init() {
+                this.loadFromStorage();
+                this.detectTelegram();
+                this.setupThreeJS();
+                this.setupEventListeners();
+                this.startAutoSave();
+            }
+
+            detectTelegram() {
+                if (window.Telegram && window.Telegram.WebApp) {
+                    this.isTelegram = true;
+                    const tg = window.Telegram.WebApp;
+                    
+                    tg.expand();
+                    tg.enableClosingConfirmation();
+                    
+                    const user = tg.initDataUnsafe?.user;
+                    if (user) {
+                        this.userId = user.id;
+                        this.username = user.username || `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'مستخدم تليجرام';
+                        
+                        if (user.photo_url) {
+                            this.profilePic = user.photo_url;
+                            document.getElementById('profilePic').style.backgroundImage = `url(${user.photo_url})`;
+                            document.getElementById('profilePic').style.backgroundSize = 'cover';
+                        }
+                    }
+                    
+                    document.getElementById('username').textContent = this.username;
+                }
+            }
+
+            setupThreeJS() {
+                const container = document.getElementById('gameContainer');
+                
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setClearColor(0x000000, 0);
+                container.appendChild(this.renderer.domElement);
+
+                this.setupLights();
+                this.setupCube();
+                this.setupBackground();
+                
+                this.camera.position.z = 5;
+
+                this.animate();
+
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+            }
+
+            setupLights() {
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(5, 5, 5);
+                this.scene.add(directionalLight);
+
+                const pointLight = new THREE.PointLight(0x4ecdc4, 1, 100);
+                pointLight.position.set(0, 0, 3);
+                this.scene.add(pointLight);
+                this.pointLight = pointLight;
+            }
+
+            setupCube() {
+                const geometry = new THREE.BoxGeometry(2, 2, 2);
+                const material = new THREE.MeshPhongMaterial({ 
+                    color: 0x667eea,
+                    shininess: 100,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                
+                this.cube = new THREE.Mesh(geometry, material);
+                this.scene.add(this.cube);
+
+                this.cube.rotation.x = 0.5;
+                this.cube.rotation.y = 0.5;
+            }
+
+            setupBackground() {
+                const textureLoader = new THREE.TextureLoader();
+                this.backgroundTextures = [
+                    textureLoader.load('https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=800'),
+                    textureLoader.load('https://images.unsplash.com/photo-1505506874110-6a7a69069a08?w=800')
+                ];
+
+                this.currentBackground = 0;
+                const sphereGeometry = new THREE.SphereGeometry(50, 32, 32);
+                const sphereMaterial = new THREE.MeshBasicMaterial({
+                    map: this.backgroundTextures[this.currentBackground],
+                    side: THREE.BackSide
+                });
+
+                this.backgroundSphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+                this.scene.add(this.backgroundSphere);
+            }
+
+            setupEventListeners() {
+                // النقر على المكعب
+                this.renderer.domElement.addEventListener('click', (event) => {
+                    this.handleClick(event);
+                });
+
+                // النقر على الشاشة (للأجهزة المحمولة)
+                this.renderer.domElement.addEventListener('touchstart', (event) => {
+                    event.preventDefault();
+                    this.handleClick(event);
+                });
+
+                // الأزرار
+                document.getElementById('leaderboardBtn').addEventListener('click', () => {
+                    this.showLeaderboard();
+                });
+
+                document.getElementById('closeLeaderboard').addEventListener('click', () => {
+                    this.hideLeaderboard();
+                });
+
+                document.getElementById('resetBtn').addEventListener('click', () => {
+                    this.resetScore();
+                });
+
+                document.getElementById('shareBtn').addEventListener('click', () => {
+                    this.shareScore();
+                });
+
+                // إغلاق النافذة المنبثقة بالنقر خارجها
+                document.getElementById('leaderboardModal').addEventListener('click', (event) => {
+                    if (event.target.id === 'leaderboardModal') {
+                        this.hideLeaderboard();
+                    }
+                });
+            }
+
+            handleClick(event) {
+                const currentTime = Date.now();
+                if (currentTime - this.lastClickTime < this.clickDebounceTime) {
+                    return;
+                }
+
+                this.lastClickTime = currentTime;
+                this.incrementScore();
+                this.animateCube();
+                this.playClickSound();
+            }
+
+            incrementScore() {
+                this.score++;
+                document.getElementById('scoreValue').textContent = this.score.toLocaleString();
+                this.saveToStorage();
+            }
+
+            animateCube() {
+                // حركة المكعب
+                this.cube.rotation.x += 0.5;
+                this.cube.rotation.y += 0.5;
+
+                // تأثير اللمعان
+                this.pointLight.intensity = 2;
+                this.cube.material.color.setHex(0xff6b6b);
+                
+                setTimeout(() => {
+                    this.pointLight.intensity = 1;
+                    this.cube.material.color.setHex(0x667eea);
+                }, 200);
+            }
+
+            playClickSound() {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                // حركة خلفية بطيئة
+                this.backgroundSphere.rotation.y += 0.0005;
+
+                // حركة مستمرة للمكعب
+                this.cube.rotation.x += 0.01;
+                this.cube.rotation.y += 0.01;
+
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            async showLeaderboard() {
+                this.showLoading();
+                try {
+                    const leaderboardData = await this.fetchLeaderboard();
+                    this.displayLeaderboard(leaderboardData);
+                } catch (error) {
+                    this.showError('فشل في تحميل جدول الترتيب');
+                } finally {
+                    this.hideLoading();
+                }
+            }
+
+            async fetchLeaderboard() {
+                const headers = this.getRequestHeaders();
+                
+                const response = await fetch(API_CONFIG.BASE_URL + API_CONFIG.LEADERBOARD_ENDPOINT, {
+                    method: 'GET',
+                    headers: headers
+                });
+
+                if (!response.ok) {
+                    throw new Error('فشل في جلب البيانات');
+                }
+
+                return await response.json();
+            }
+
+            displayLeaderboard(data) {
+                const leaderboardList = document.getElementById('leaderboardList');
+                leaderboardList.innerHTML = '';
+
+                // ترتيب البيانات تنازلياً حسب النقاط
+                const sortedData = data.sort((a, b) => b.score - a.score);
+                
+                sortedData.forEach((item, index) => {
+                    const leaderboardItem = document.createElement('div');
+                    leaderboardItem.className = 'leaderboard-item';
+                    
+                    if (this.userId && item.user_id === this.userId) {
+                        leaderboardItem.classList.add('current-user');
+                    }
+
+                    leaderboardItem.innerHTML = `
+                        <div class="rank">${index + 1}</div>
+                        <div class="user-info">${item.username}</div>
+                        <div class="user-score">${item.score.toLocaleString()}</div>
+                    `;
+
+                    leaderboardList.appendChild(leaderboardItem);
+                });
+
+                document.getElementById('leaderboardModal').style.display = 'block';
+            }
+
+            hideLeaderboard() {
+                document.getElementById('leaderboardModal').style.display = 'none';
+            }
+
+            async saveScore() {
+                if (!this.userId) return;
+
+                try {
+                    const headers = this.getRequestHeaders();
+                    
+                    await fetch(API_CONFIG.BASE_URL + API_CONFIG.SCORE_ENDPOINT, {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify({
+                            user_id: this.userId,
+                            username: this.username,
+                            score: this.score
+                        })
+                    });
+                } catch (error) {
+                    console.error('فشل في حفظ النقاط:', error);
+                }
+            }
+
+            getRequestHeaders() {
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Origin': window.location.origin,
+                    'Referer': window.location.href
+                };
+
+                if (API_CONFIG.AUTH_TOKEN && API_CONFIG.AUTH_TOKEN !== 'Bearer YOUR_TOKEN_HERE') {
+                    headers['Authorization'] = API_CONFIG.AUTH_TOKEN;
+                }
+
+                return headers;
+            }
+
+            startAutoSave() {
+                setInterval(() => {
+                    if (this.score > 0) {
+                        this.saveScore();
+                    }
+                }, this.autoSaveInterval);
+            }
+
+            resetScore() {
+                if (confirm('هل تريد حقاً إعادة تعيين النقاط؟')) {
+                    this.score = 0;
+                    document.getElementById('scoreValue').textContent = '0';
+                    this.saveToStorage();
+                    this.saveScore();
+                }
+            }
+
+            shareScore() {
+                const shareText = `حصلت على ${this.score} نقطة في لعبة التكبيس! جربها بنفسك!`;
+                
+                if (this.isTelegram && window.Telegram.WebApp.share) {
+                    window.Telegram.WebApp.share(shareText);
+                } else if (navigator.share) {
+                    navigator.share({
+                        title: 'نتيجتي في لعبة التكبيس',
+                        text: shareText,
+                        url: window.location.href
+                    });
+                } else {
+                    navigator.clipboard.writeText(shareText + ' ' + window.location.href)
+                        .then(() => alert('تم نسخ النتيجة إلى الحافظة!'))
+                        .catch(() => alert(shareText));
+                }
+            }
+
+            saveToStorage() {
+                const gameState = {
+                    score: this.score,
+                    timestamp: Date.now()
+                };
+                localStorage.setItem('clickerGameState', JSON.stringify(gameState));
+            }
+
+            loadFromStorage() {
+                const savedState = localStorage.getItem('clickerGameState');
+                if (savedState) {
+                    try {
+                        const gameState = JSON.parse(savedState);
+                        this.score = gameState.score || 0;
+                        document.getElementById('scoreValue').textContent = this.score.toLocaleString();
+                    } catch (error) {
+                        console.error('خطأ في تحميل الحالة المحفوظة:', error);
+                    }
+                }
+            }
+
+            showLoading() {
+                document.getElementById('loadingSpinner').style.display = 'block';
+            }
+
+            hideLoading() {
+                document.getElementById('loadingSpinner').style.display = 'none';
+            }
+
+            showError(message) {
+                const errorElement = document.getElementById('errorMessage');
+                errorElement.textContent = message;
+                errorElement.style.display = 'block';
+                
+                setTimeout(() => {
+                    errorElement.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        // بدء اللعبة عند تحميل الصفحة
+        window.addEventListener('load', () => {
+            new ClickerGame();
+        });
+
+        // منع الإجراءات الافتراضية لللمس
+        document.addEventListener('touchstart', function(e) {
+            if (e.touches.length > 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        document.addEventListener('gesturestart', function(e) {
+            e.preventDefault();
+        });
+    </script>
+</body>
+</html>
